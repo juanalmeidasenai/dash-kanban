@@ -51,8 +51,10 @@ export default function App() {
       } else {
         try {
           await signInAnonymously(auth);
-        } catch {
-          setAuthError('Erro ao conectar com o Firebase. Verifique as configurações.');
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.error('[Kanban] Firebase auth error:', msg);
+          setAuthError(msg);
           setAuthLoading(false);
         }
       }
