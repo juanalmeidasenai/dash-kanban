@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Boards: authenticated users can read/write
+    match /boards/{boardId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Tasks: authenticated users can read/write
+    match /tasks/{taskId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Comments: authenticated users can read/write
+    match /comments/{commentId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.authorId == request.auth.uid;
+      allow update, delete: if request.auth != null
+        && resource.data.authorId == request.auth.uid;
+    }
+  }
+}
