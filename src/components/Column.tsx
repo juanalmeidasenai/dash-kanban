@@ -39,7 +39,7 @@ export function Column({
   const sortedTasks = [...tasks].sort((a, b) => a.order - b.order);
 
   return (
-    <div className="flex flex-col w-72 shrink-0">
+    <div className="flex flex-col w-72 shrink-0 h-full">
       {/* Column header */}
       <div
         className={`flex items-center gap-2 p-3 rounded-t-lg mb-1
@@ -143,7 +143,7 @@ export function Column({
       {!column.collapsed && (
         <div
           ref={setNodeRef}
-          className={`flex-1 flex flex-col gap-2 p-2 rounded-b-lg min-h-[120px] transition-colors
+          className={`flex-1 flex flex-col gap-2 p-2 rounded-b-lg min-h-[120px] overflow-y-auto transition-colors
             ${isOver ? 'bg-notion-blue-light/60 ring-2 ring-notion-blue/30 ring-inset' : 'bg-notion-bg/60'}`}
         >
           <SortableContext items={sortedTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>

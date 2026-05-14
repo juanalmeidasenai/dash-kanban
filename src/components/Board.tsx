@@ -167,7 +167,7 @@ export function Board({ userId, userName, showStandup: showStandupProp, onCloseS
 
       {/* Board canvas */}
       <div className="flex-1 overflow-x-auto overflow-y-hidden">
-        <div className="flex items-start gap-4 p-6 h-full min-w-max">
+        <div className="flex items-stretch gap-4 p-6 h-full min-w-max">
           <DndContext
             sensors={sensors}
             collisionDetection={closestCorners}
