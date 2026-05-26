@@ -1,30 +1,20 @@
 import { useState, useEffect } from 'react';
-import { signInAnonymously, onAuthStateChanged, User } from 'firebase/auth';
-import { auth, IS_FIREBASE_CONFIGURED } from './lib/firebase';
+import { signInWithPopup, signOut, onAuthStateChanged, User } from 'firebase/auth';
+import { auth, googleProvider, ALLOWED_EMAIL_DOMAIN, IS_FIREBASE_CONFIGURED } from './lib/firebase';
 import { Board } from './components/Board';
 import { Loader2 } from 'lucide-react';
 
 const LOCAL_USER_KEY = 'kanban-local-user';
-const GUEST_NAMES = ['Ana Silva', 'Bruno Costa', 'Carla Mendes', 'Diego Rocha', 'Elena Ferreira', 'Felipe Santos'];
 
 function getLocalUser() {
   const stored = localStorage.getItem(LOCAL_USER_KEY);
   if (stored) return JSON.parse(stored);
   const user = {
     uid: `local-${Math.random().toString(36).slice(2)}`,
-    name: GUEST_NAMES[Math.floor(Math.random() * GUEST_NAMES.length)],
+    name: 'Convidado',
   };
   localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(user));
   return user;
-}
-
-function getOrSetUserName(uid: string): string {
-  const key = `kanban-username-${uid}`;
-  const stored = localStorage.getItem(key);
-  if (stored) return stored;
-  const name = GUEST_NAMES[Math.floor(Math.random() * GUEST_NAMES.length)];
-  localStorage.setItem(key, name);
-  return name;
 }
 
 export default function App() {
@@ -32,6 +22,7 @@ export default function App() {
   const [userName, setUserName] = useState<string>('');
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
   const [showStandup, setShowStandup] = useState(false);
 
   useEffect(() => {
@@ -43,25 +34,46 @@ export default function App() {
       return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser: User | null) => {
       if (firebaseUser) {
+        const email = firebaseUser.email || '';
+        if (!email.toLowerCase().endsWith(ALLOWED_EMAIL_DOMAIN)) {
+          setAuthError(`Acesso restrito a contas ${ALLOWED_EMAIL_DOMAIN}. Você entrou com: ${email}`);
+          signOut(auth);
+          setUserId(null);
+          setAuthLoading(false);
+          return;
+        }
         setUserId(firebaseUser.uid);
-        setUserName(getOrSetUserName(firebaseUser.uid));
+        setUserName(firebaseUser.displayName || email.split('@')[0]);
+        setAuthError(null);
         setAuthLoading(false);
       } else {
-        try {
-          await signInAnonymously(auth);
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          console.error('[Kanban] Firebase auth error:', msg);
-          setAuthError(msg);
-          setAuthLoading(false);
-        }
+        setUserId(null);
+        setAuthLoading(false);
       }
     });
 
     return () => unsubscribe();
   }, []);
+
+  const handleSignIn = async () => {
+    setSigningIn(true);
+    setAuthError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[Kanban] Sign-in error:', msg);
+      setAuthError(msg);
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOut(auth);
+  };
 
   if (authLoading) {
     return (
@@ -81,39 +93,49 @@ export default function App() {
     );
   }
 
-  if (authError) {
+  if (!userId) {
     return (
       <div className="flex items-center justify-center h-screen bg-notion-bg p-8">
-        <div className="bg-white rounded-xl border border-red-200 shadow-card p-8 max-w-md w-full text-center">
-          <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-6 h-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.07 16.5c-.77.833.192 2.5 1.732 2.5z" />
+        <div className="bg-white rounded-2xl border border-notion-border shadow-card p-10 max-w-md w-full text-center">
+          <div className="w-14 h-14 bg-notion-blue rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-lg">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="5" height="18" rx="1.5" fill="white" />
+              <rect x="10" y="3" width="5" height="13" rx="1.5" fill="white" opacity="0.8" />
+              <rect x="17" y="3" width="5" height="9" rx="1.5" fill="white" opacity="0.6" />
             </svg>
           </div>
-          <h2 className="text-lg font-semibold text-notion-text mb-2">Erro de Configuração</h2>
-          <p className="text-sm text-notion-text-secondary mb-4">{authError}</p>
-          <div className="bg-notion-bg rounded-lg p-4 text-left text-xs font-mono text-notion-text-secondary">
-            <p className="font-semibold text-notion-text mb-2">Configure o arquivo .env:</p>
-            <p>VITE_FIREBASE_API_KEY=...</p>
-            <p>VITE_FIREBASE_AUTH_DOMAIN=...</p>
-            <p>VITE_FIREBASE_PROJECT_ID=...</p>
-            <p>VITE_FIREBASE_STORAGE_BUCKET=...</p>
-            <p>VITE_FIREBASE_MESSAGING_SENDER_ID=...</p>
-            <p>VITE_FIREBASE_APP_ID=...</p>
-          </div>
+          <h1 className="text-2xl font-bold text-notion-text mb-2">Kanban Suporte</h1>
+          <p className="text-sm text-notion-text-secondary mb-8">
+            Faça login com sua conta <span className="font-semibold">{ALLOWED_EMAIL_DOMAIN}</span> para continuar.
+          </p>
+
+          {authError && (
+            <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3 mb-5 text-left">
+              {authError}
+            </div>
+          )}
+
           <button
-            onClick={() => window.location.reload()}
-            className="mt-4 px-4 py-2 bg-notion-blue text-white rounded-lg text-sm hover:bg-blue-600 transition-colors"
+            onClick={handleSignIn}
+            disabled={signingIn}
+            className="w-full flex items-center justify-center gap-3 px-4 py-3 bg-white border border-notion-border rounded-xl text-sm font-medium text-notion-text hover:bg-notion-bg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Tentar novamente
+            {signingIn ? (
+              <Loader2 className="w-5 h-5 animate-spin" />
+            ) : (
+              <svg width="20" height="20" viewBox="0 0 48 48">
+                <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" />
+                <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z" />
+                <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" />
+                <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z" />
+              </svg>
+            )}
+            <span>{signingIn ? 'Entrando...' : 'Entrar com Google'}</span>
           </button>
         </div>
       </div>
     );
   }
-
-  if (!userId) return null;
 
   return (
     <Board
@@ -121,6 +143,7 @@ export default function App() {
       userName={userName}
       showStandup={showStandup}
       onCloseStandup={() => setShowStandup(false)}
+      onSignOut={IS_FIREBASE_CONFIGURED ? handleSignOut : undefined}
     />
   );
 }

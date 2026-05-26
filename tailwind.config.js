@@ -15,6 +15,18 @@ export default {
           'text-secondary': '#787774',
           blue: '#2383E2',
           'blue-light': '#E8F0FC',
+        },
+        dash: {
+          bg: '#f8fafc',
+          surface: '#ffffff',
+          border: '#e2e8f0',
+          text: '#0f172a',
+          'text-muted': '#64748b',
+          primary: '#4f46e5',
+          'primary-hover': '#4338ca',
+          'primary-soft': '#eef2ff',
+          'sidebar-from': '#0f172a',
+          'sidebar-to': '#1e293b',
         }
       },
       boxShadow: {

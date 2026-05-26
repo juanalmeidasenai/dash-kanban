@@ -98,12 +98,10 @@ export const DEFAULT_COLUMNS: Omit<Column, 'id'>[] = [
 ];
 
 export const TEAM_MEMBERS = [
-  'Ana Silva',
-  'Bruno Costa',
-  'Carla Mendes',
-  'Diego Rocha',
-  'Elena Ferreira',
-  'Felipe Santos',
+  'Juan',
+  'Jairo',
+  'Ronaldo',
+  'João',
 ];
 
 export const LABEL_COLORS = [

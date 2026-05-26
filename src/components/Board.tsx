@@ -21,15 +21,17 @@ import { TaskModal } from './TaskModal';
 import { AddTaskModal } from './AddTaskModal';
 import { DailyStandup } from './DailyStandup';
 import { Header } from './Header';
+import { Sidebar } from './Sidebar';
 
 interface BoardProps {
   userId: string;
   userName: string;
   showStandup: boolean;
   onCloseStandup: () => void;
+  onSignOut?: () => void;
 }
 
-export function Board({ userId, userName, showStandup: showStandupProp, onCloseStandup }: BoardProps) {
+export function Board({ userId, userName, showStandup: showStandupProp, onCloseStandup, onSignOut }: BoardProps) {
   const { board, loading: boardLoading, addColumn, updateColumn, deleteColumn, toggleColumnCollapsed } = useBoard();
   const columnIds = board?.columns.map((c) => c.id) ?? [];
   const { tasks, loading: tasksLoading, addTask, updateTask, deleteTask, moveTask, filterTasks } = useTasks(
@@ -142,10 +144,10 @@ export function Board({ userId, userName, showStandup: showStandupProp, onCloseS
 
   if (boardLoading || tasksLoading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-notion-bg">
+      <div className="flex items-center justify-center h-screen bg-dash-bg">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 text-notion-blue animate-spin" />
-          <p className="text-sm text-notion-text-secondary">Carregando board...</p>
+          <Loader2 className="w-8 h-8 text-dash-primary animate-spin" />
+          <p className="text-sm text-dash-text-muted">Carregando board...</p>
         </div>
       </div>
     );
@@ -156,18 +158,26 @@ export function Board({ userId, userName, showStandup: showStandupProp, onCloseS
   const sortedColumns = [...board.columns].sort((a, b) => a.order - b.order);
 
   return (
-    <div className="flex flex-col h-screen bg-notion-bg overflow-hidden">
-      <Header
+    <div className="grid grid-cols-[240px_1fr] h-screen bg-dash-bg overflow-hidden">
+      <Sidebar
         filters={filters}
         onFiltersChange={setFilters}
-        onAddTask={() => handleAddTask()}
-        onDailyStandup={() => setShowStandupLocal(true)}
         allLabels={allLabels}
+        onDailyStandup={() => setShowStandupLocal(true)}
+        userName={userName}
+        onSignOut={onSignOut}
       />
 
-      {/* Board canvas */}
-      <div className="flex-1 overflow-x-auto overflow-y-hidden">
-        <div className="flex items-start gap-4 p-6 h-full min-w-max">
+      <div className="flex flex-col min-w-0 overflow-hidden">
+        <Header
+          filters={filters}
+          onFiltersChange={setFilters}
+          onAddTask={() => handleAddTask()}
+        />
+
+        {/* Board canvas */}
+        <div className="flex-1 overflow-x-auto overflow-y-hidden">
+          <div className="flex items-start gap-4 p-6 h-full min-w-max">
           <DndContext
             sensors={sensors}
             collisionDetection={closestCorners}
@@ -240,6 +250,7 @@ export function Board({ userId, userName, showStandup: showStandupProp, onCloseS
                 Adicionar coluna
               </button>
             )}
+          </div>
           </div>
         </div>
       </div>

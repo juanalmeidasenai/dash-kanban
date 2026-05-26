@@ -1,6 +1,11 @@
 import { initializeApp } from 'firebase/app';
 import { getFirestore, enableIndexedDbPersistence } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+
+export const ALLOWED_EMAIL_DOMAIN = '@maggu.ai';
+
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ hd: 'maggu.ai', prompt: 'select_account' });
 
 export const IS_FIREBASE_CONFIGURED = !!(
   import.meta.env.VITE_FIREBASE_API_KEY &&
