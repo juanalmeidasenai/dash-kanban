@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { signInWithPopup, signOut, onAuthStateChanged, User } from 'firebase/auth';
 import { auth, googleProvider, ALLOWED_EMAIL_DOMAIN, IS_FIREBASE_CONFIGURED } from './lib/firebase';
 import { Board } from './components/Board';
 import { Loader2 } from 'lucide-react';
+import { useSprints } from './hooks/useSprints';
 
 const LOCAL_USER_KEY = 'kanban-local-user';
+const ACTIVE_SPRINT_KEY = 'kanban-active-sprint';
 
 function getLocalUser() {
   const stored = localStorage.getItem(LOCAL_USER_KEY);
@@ -24,6 +26,33 @@ export default function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [showStandup, setShowStandup] = useState(false);
+  const [activeSprintId, setActiveSprintIdState] = useState<string | null>(
+    () => localStorage.getItem(ACTIVE_SPRINT_KEY)
+  );
+  const sprints = useSprints();
+
+  const setActiveSprintId = (id: string | null) => {
+    setActiveSprintIdState(id);
+    if (id) localStorage.setItem(ACTIVE_SPRINT_KEY, id);
+    else localStorage.removeItem(ACTIVE_SPRINT_KEY);
+  };
+
+  const resolvedSprintId = useMemo(() => {
+    if (!IS_FIREBASE_CONFIGURED) return null;
+    if (sprints.loading) return null;
+    if (activeSprintId && sprints.sprints.some((s) => s.id === activeSprintId)) {
+      return activeSprintId;
+    }
+    const firstActive = sprints.sprints.find((s) => !s.archived);
+    return firstActive?.id ?? sprints.sprints[0]?.id ?? null;
+  }, [activeSprintId, sprints.sprints, sprints.loading]);
+
+  useEffect(() => {
+    if (resolvedSprintId && resolvedSprintId !== activeSprintId) {
+      localStorage.setItem(ACTIVE_SPRINT_KEY, resolvedSprintId);
+      setActiveSprintIdState(resolvedSprintId);
+    }
+  }, [resolvedSprintId, activeSprintId]);
 
   useEffect(() => {
     if (!IS_FIREBASE_CONFIGURED) {
@@ -144,6 +173,16 @@ export default function App() {
       showStandup={showStandup}
       onCloseStandup={() => setShowStandup(false)}
       onSignOut={IS_FIREBASE_CONFIGURED ? handleSignOut : undefined}
+      sprintId={resolvedSprintId}
+      sprints={sprints.sprints}
+      sprintsLoading={sprints.loading}
+      onSelectSprint={setActiveSprintId}
+      onCreateSprint={async (title) => {
+        const id = await sprints.createSprint(title);
+        if (id) setActiveSprintId(id);
+      }}
+      onRenameSprint={sprints.renameSprint}
+      onArchiveSprint={sprints.archiveSprint}
     />
   );
 }

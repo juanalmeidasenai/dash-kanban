@@ -22,6 +22,7 @@ import { AddTaskModal } from './AddTaskModal';
 import { DailyStandup } from './DailyStandup';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
+import { Board as BoardType } from '../types';
 
 interface BoardProps {
   userId: string;
@@ -29,10 +30,30 @@ interface BoardProps {
   showStandup: boolean;
   onCloseStandup: () => void;
   onSignOut?: () => void;
+  sprintId: string | null;
+  sprints: BoardType[];
+  sprintsLoading: boolean;
+  onSelectSprint: (id: string | null) => void;
+  onCreateSprint: (title?: string) => Promise<void>;
+  onRenameSprint: (id: string, title: string) => Promise<void>;
+  onArchiveSprint: (id: string, archived: boolean) => Promise<void>;
 }
 
-export function Board({ userId, userName, showStandup: showStandupProp, onCloseStandup, onSignOut }: BoardProps) {
-  const { board, loading: boardLoading, addColumn, updateColumn, deleteColumn, toggleColumnCollapsed } = useBoard();
+export function Board({
+  userId,
+  userName,
+  showStandup: showStandupProp,
+  onCloseStandup,
+  onSignOut,
+  sprintId,
+  sprints,
+  sprintsLoading,
+  onSelectSprint,
+  onCreateSprint,
+  onRenameSprint,
+  onArchiveSprint,
+}: BoardProps) {
+  const { board, loading: boardLoading, addColumn, updateColumn, deleteColumn, toggleColumnCollapsed } = useBoard(sprintId);
   const columnIds = board?.columns.map((c) => c.id) ?? [];
   const { tasks, loading: tasksLoading, addTask, updateTask, deleteTask, moveTask, filterTasks } = useTasks(
     board?.id ?? '',
@@ -142,7 +163,7 @@ export function Board({ userId, userName, showStandup: showStandupProp, onCloseS
     setSelectedTask(task);
   };
 
-  if (boardLoading || tasksLoading) {
+  if (boardLoading || tasksLoading || sprintsLoading) {
     return (
       <div className="flex items-center justify-center h-screen bg-dash-bg">
         <div className="flex flex-col items-center gap-3">
@@ -153,7 +174,24 @@ export function Board({ userId, userName, showStandup: showStandupProp, onCloseS
     );
   }
 
-  if (!board) return null;
+  if (!board) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-dash-bg p-8">
+        <div className="bg-white rounded-2xl border border-dash-border shadow-sm p-8 max-w-md w-full text-center">
+          <h2 className="text-lg font-semibold text-dash-text mb-2">Nenhuma sprint selecionada</h2>
+          <p className="text-sm text-dash-text-muted mb-5">
+            Crie sua primeira sprint para começar a organizar as tarefas.
+          </p>
+          <button
+            onClick={() => onCreateSprint()}
+            className="px-4 py-2 bg-dash-primary text-white rounded-lg text-sm font-medium hover:bg-dash-primary-hover transition-colors"
+          >
+            + Nova Sprint
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const sortedColumns = [...board.columns].sort((a, b) => a.order - b.order);
 
@@ -173,6 +211,12 @@ export function Board({ userId, userName, showStandup: showStandupProp, onCloseS
           filters={filters}
           onFiltersChange={setFilters}
           onAddTask={() => handleAddTask()}
+          activeBoard={board}
+          sprints={sprints}
+          onSelectSprint={onSelectSprint}
+          onCreateSprint={onCreateSprint}
+          onRenameSprint={onRenameSprint}
+          onArchiveSprint={onArchiveSprint}
         />
 
         {/* Board canvas */}

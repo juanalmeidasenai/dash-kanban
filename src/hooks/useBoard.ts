@@ -7,9 +7,9 @@ import { localStore } from '../lib/localStore';
 import { Board, Column, DEFAULT_COLUMNS } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 
-const BOARD_ID = 'main-board';
+const LEGACY_BOARD_ID = 'main-board';
 
-export function useBoard() {
+export function useBoard(boardId: string | null) {
   const [board, setBoard] = useState<Board | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,22 +22,33 @@ export function useBoard() {
       return;
     }
 
-    const boardRef = doc(db, 'boards', BOARD_ID);
+    if (!boardId) {
+      setBoard(null);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const boardRef = doc(db, 'boards', boardId);
     const unsubscribe = onSnapshot(
       boardRef,
       async (snap) => {
         if (snap.exists()) {
-          setBoard(snap.data() as Board);
-        } else {
+          setBoard({ id: snap.id, ...snap.data() } as Board);
+        } else if (boardId === LEGACY_BOARD_ID) {
           const columns: Column[] = DEFAULT_COLUMNS.map((col) => ({ ...col, id: uuidv4() }));
           const newBoard: Board = {
-            id: BOARD_ID,
-            title: 'Kanban Suporte',
+            id: boardId,
+            title: 'Sprint Atual',
             columns,
             createdAt: new Date().toISOString(),
+            sprintNumber: 1,
+            archived: false,
           };
           await setDoc(boardRef, newBoard);
           setBoard(newBoard);
+        } else {
+          setBoard(null);
         }
         setLoading(false);
       },
@@ -48,7 +59,7 @@ export function useBoard() {
     );
 
     return () => unsubscribe();
-  }, []);
+  }, [boardId]);
 
   const addColumn = useCallback(
     async (title: string) => {
@@ -66,7 +77,7 @@ export function useBoard() {
         setBoard(updated);
         return;
       }
-      await updateDoc(doc(db, 'boards', BOARD_ID), { columns: updated.columns });
+      await updateDoc(doc(db, 'boards', board.id), { columns: updated.columns });
     },
     [board]
   );
@@ -83,7 +94,7 @@ export function useBoard() {
         setBoard(updated);
         return;
       }
-      await updateDoc(doc(db, 'boards', BOARD_ID), { columns });
+      await updateDoc(doc(db, 'boards', board.id), { columns });
     },
     [board]
   );
@@ -100,9 +111,15 @@ export function useBoard() {
         localStore.saveTasks(tasks);
         return;
       }
-      await updateDoc(doc(db, 'boards', BOARD_ID), { columns });
+      await updateDoc(doc(db, 'boards', board.id), { columns });
       const batch = writeBatch(db);
-      const snap = await getDocs(query(collection(db, 'tasks'), where('columnId', '==', columnId)));
+      const snap = await getDocs(
+        query(
+          collection(db, 'tasks'),
+          where('boardId', '==', board.id),
+          where('columnId', '==', columnId)
+        )
+      );
       snap.forEach((d) => batch.delete(d.ref));
       await batch.commit();
     },

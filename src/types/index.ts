@@ -43,6 +43,10 @@ export interface Board {
   title: string;
   columns: Column[];
   createdAt: string;
+  sprintNumber?: number;
+  archived?: boolean;
+  startDate?: string | null;
+  endDate?: string | null;
 }
 
 export interface Comment {
